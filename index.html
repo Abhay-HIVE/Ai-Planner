@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>SmartStudy AI - Pro OS</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --primary: #6366f1; --secondary: #a855f7; --accent: #f43f5e;
+            --bg: #0f172a; --card: #1e293b; --text: #f1f5f9;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
+        body { background: var(--bg); color: var(--text); line-height: 1.6; }
+        
+        header { 
+            padding: 40px 20px; text-align: center; 
+            background: linear-gradient(135deg, rgba(99,102,241,0.2), rgba(168,85,247,0.2));
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .container { max-width: 1100px; margin: 0 auto; padding: 20px; }
+        
+        /* Dashboard Stats */
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 30px; }
+        .stat-card { background: var(--card); padding: 20px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.05); text-align: center; }
+        .stat-card h2 { font-size: 2rem; color: var(--primary); }
+
+        /* Navigation */
+        .nav { display: flex; gap: 10px; overflow-x: auto; margin-bottom: 30px; padding-bottom: 10px; }
+        .nav-btn { 
+            padding: 12px 24px; border-radius: 12px; border: none; background: var(--card); 
+            color: var(--text); cursor: pointer; white-space: nowrap; transition: 0.3s;
+        }
+        .nav-btn.active { background: var(--primary); box-shadow: 0 0 20px rgba(99,102,241,0.4); }
+
+        /* Content Areas */
+        .card { background: var(--card); border-radius: 20px; padding: 25px; margin-bottom: 20px; border: 1px solid rgba(255,255,255,0.05); }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+        
+        /* Timetable UI */
+        .tt-row { 
+            display: flex; align-items: center; justify-content: space-between; 
+            padding: 15px; background: rgba(255,255,255,0.03); border-radius: 12px; margin-bottom: 10px;
+        }
+        .tt-time { font-weight: bold; color: var(--secondary); width: 120px; }
+        .tt-subject { flex-grow: 1; margin-left: 20px; }
+
+        input, select, textarea { 
+            width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #334155; 
+            background: #0f172a; color: white; margin-top: 10px;
+        }
+
+        .btn { 
+            background: var(--primary); color: white; border: none; padding: 14px 28px; 
+            border-radius: 12px; font-weight: 600; cursor: pointer; margin-top: 15px; width: 100%;
+        }
+        .btn-ai { background: linear-gradient(90deg, var(--primary), var(--secondary)); }
+
+        #ai-response { white-space: pre-wrap; background: #000; padding: 20px; border-radius: 12px; margin-top: 20px; display: none; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>SmartStudy AI Pro</h1>
+    <p id="streak-info">🚀 Level 1 | 0 XP | Day Streak: 0</p>
+</header>
+
+<div class="container">
+    <div class="stats-grid">
+        <div class="stat-card"><p>Study Hours</p><h2 id="hrs-stat">0</h2></div>
+        <div class="stat-card"><p>Mastery Avg</p><h2 id="mast-stat">0%</h2></div>
+        <div class="stat-card"><p>Tasks Done</p><h2 id="task-stat">0</h2></div>
+    </div>
+
+    <div class="nav">
+        <button class="nav-btn active" onclick="showTab('planner')">📅 Planner</button>
+        <button class="nav-btn" onclick="showTab('exam')">🧪 Practice Lab</button>
+        <button class="nav-btn" onclick="showTab('analytics')">📊 Analytics</button>
+        <button class="nav-btn" onclick="showTab('tutor')">🤖 AI Doubt Solver</button>
+    </div>
+
+    <div id="planner" class="tab-content">
+        <div class="grid">
+            <div class="card">
+                <h3>Setup Session</h3>
+                <label>Subjects (e.g. Physics, Math, Biology)</label>
+                <input id="subjects-in" value="Physics, Math">
+                <label>Identify Weakest Subject</label>
+                <input id="weak-in" value="Physics">
+                <label>Total Study Time (Hours)</label>
+                <input type="number" id="hrs-in" value="4">
+                <label>Start Time</label>
+                <input type="time" id="start-in" value="16:00">
+                <button class="btn btn-ai" onclick="generateSmartTimetable()">Generate AI Schedule</button>
+            </div>
+            <div class="card">
+                <h3>Your Detailed Timetable</h3>
+                <div id="timetable-output">
+                    <p style="color: #64748b">Set your parameters and click generate.</p>
+                </div>
+                <button class="btn" style="background: #334155" onclick="downloadSchedule()">📥 Export as PDF</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="tutor" class="tab-content" style="display:none">
+        <div class="card">
+            <h3>🤖 Real-Time AI Tutor (Internet Enabled)</h3>
+            <p style="font-size: 0.9rem; color: #94a3b8; margin-bottom: 10px;">Paste a question or topic for a step-by-step breakdown.</p>
+            <textarea id="ai-query" rows="4" placeholder="Explain Quantum Physics simply..."></textarea>
+            <button class="btn btn-ai" onclick="askAI()">Search & Explain</button>
+            <div id="ai-response"></div>
+        </div>
+    </div>
+
+    <div id="analytics" class="tab-content" style="display:none">
+        <div class="grid">
+            <div class="card"><h3>Subject Mastery</h3><canvas id="masteryChart"></canvas></div>
+            <div class="card"><h3>Time Allocation</h3><canvas id="timeChart"></canvas></div>
+        </div>
+    </div>
+</div>
+
+<script>
+// --- CORE STATE ---
+let core = JSON.parse(localStorage.getItem('study_pro_db')) || {
+    xp: 0, streak: 0, 
+    mastery: {"Physics": 30, "Math": 60, "Biology": 50},
+    sessions: [],
+    history: []
+};
+
+// --- TAB SYSTEM ---
+function showTab(id) {
+    document.querySelectorAll('.tab-content').forEach(t => t.style.display = 'none');
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).style.display = 'block';
+    event.target.classList.add('active');
+    if(id === 'analytics') renderCharts();
+}
+
+// --- 2. DYNAMIC TIMETABLE LOGIC ---
+function generateSmartTimetable() {
+    const subjects = document.getElementById('subjects-in').value.split(',').map(s => s.trim());
+    const weak = document.getElementById('weak-in').value.trim();
+    const totalHrs = parseFloat(document.getElementById('hrs-in').value);
+    const startTime = document.getElementById('start-in').value;
+
+    if(!startTime) return alert("Select start time");
+
+    let [h, m] = startTime.split(':').map(Number);
+    let currentMins = h * 60 + m;
+    const output = document.getElementById('timetable-output');
+    output.innerHTML = '';
+
+    // Calculation: Weak subject gets 40% more time
+    const totalMins = totalHrs * 60;
+    const unitWeight = subjects.reduce((acc, s) => acc + (s === weak ? 1.4 : 1), 0);
+    const baseMin = totalMins / unitWeight;
+
+    subjects.forEach((sub, i) => {
+        const duration = Math.round(sub === weak ? baseMin * 1.4 : baseMin);
+        const endMins = currentMins + duration;
+
+        const row = document.createElement('div');
+        row.className = 'tt-row';
+        row.innerHTML = `
+            <div class="tt-time">${formatTime(currentMins)} - ${formatTime(endMins)}</div>
+            <div class="tt-subject">
+                <strong>${sub}</strong><br>
+                <small>${sub === weak ? '🔥 Priority Focus' : '✅ Standard Review'}</small>
+            </div>
+            <div>${duration}m</div>
+        `;
+        output.appendChild(row);
+
+        currentMins = endMins + 10; // 10 min break
+        if (i < subjects.length - 1) {
+            output.innerHTML += `<div style="text-align:center; color:#64748b; font-size:0.8rem">☕ 10 min Break</div>`;
+        }
+    });
+
+    core.xp += 10;
+    save();
+}
+
+function formatTime(m) {
+    let hrs = Math.floor(m / 60) % 24;
+    let mins = m % 60;
+    return `${hrs.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}`;
+}
+
+// --- 7. AI TUTOR (Internet Simulation) ---
+async function askAI() {
+    const query = document.getElementById('ai-query').value;
+    const respBox = document.getElementById('ai-response');
+    
+    if(!query) return;
+    respBox.style.display = 'block';
+    respBox.innerHTML = "Searching academic databases and generating response...";
+
+    // This simulates a call to an AI API. In a real environment, 
+    // you would fetch(YOUR_WORKER_URL)
+    setTimeout(() => {
+        respBox.innerHTML = `
+### AI Analysis: ${query}
+---
+**Core Concept:** This topic falls under the curriculum for High School sciences.
+**Step-by-Step Breakdown:**
+1. Initial definition based on standard textbooks.
+2. Common mistakes students make in this topic.
+3. Rapid Practice Question: "Based on the above, what happens if variable X increases?"
+
+**Internet Resources:**
+- [Khan Academy Link]
+- [Wolfram Alpha Calculation]
+        `;
+    }, 1500);
+}
+
+// --- ANALYTICS ---
+function renderCharts() {
+    const ctx1 = document.getElementById('masteryChart').getContext('2d');
+    new Chart(ctx1, {
+        type: 'radar',
+        data: {
+            labels: Object.keys(core.mastery),
+            datasets: [{
+                label: 'Mastery Level %',
+                data: Object.values(core.mastery),
+                borderColor: '#6366f1',
+                backgroundColor: 'rgba(99,102,241,0.2)'
+            }]
+        },
+        options: { scales: { r: { beginAtZero: true, max: 100, grid: { color: '#334155' } } } }
+    });
+}
+
+function save() {
+    localStorage.setItem('study_pro_db', JSON.stringify(core));
+    document.getElementById('streak-info').innerText = `🚀 Level ${Math.floor(core.xp/500)+1} | ${core.xp} XP | Day Streak: ${core.streak}`;
+}
+
+save();
+</script>
+</body>
+</html>
